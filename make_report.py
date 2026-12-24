@@ -27,7 +27,7 @@ H('Evidence')
 L(['<b>Nights lose money once the stores are paid for.</b> Night contribution is <b>Rs -21.5 per order</b> against Rs +97.2 by day. Orders earn about Rs 49 before store cost; '
    'the stores cost about Rs 70 per order. A store-night needs about 37 orders at a Rs 25 fee; Gurugram and Hyderabad run near 22.',
    f"<b>Free delivery buys orders at a loss.</b> It raised night orders per user {R['effects']['Night orders per assigned user']['lift']:.1f}% but cut night margin per user "
-   f"{-R['effects']['Night margin per user, before store cost (Rs)']['lift']:.0f}% and all-day margin per user {-R['effects']['All-day margin per user, before store cost (Rs)']['lift']:.1f}%. The order lift fell from 37% in week 1 to zero in week 8.",
+   f"{-R['effects']['Night margin per user, before store cost (Rs)']['lift']:.0f}% and all-day margin per user {-R['effects']['All-day margin per user, before store cost (Rs)']['lift']:.1f}%. The order lift fell from 37% in week 1 to {R['last2']['lift']:.0f}% in weeks 7-8, which cannot be told apart from zero.",
    '<b>No sign that the habit spills into the day.</b> Night users placed 0.43 day orders a week both before and after launch, the same as other users. '
    'Free delivery did not significantly change day orders. The night habit itself is real: 86% of night customers ordered at night twice or more.'])
 H('Weekly night contribution (run-rate of weeks 5-8, Rs)')
@@ -54,9 +54,11 @@ P('Per order: 22% x (GMV - discount) + delivery fee, less rider cost by IST hour
   'Every store-night had at least one order. Refunds are not deducted, following the cost sheet’s net revenue definition.')
 df = con.execute("""select city, case when night then '00-04' when hr<10 then '06-10' when hr<16 then '10-16' when hr<22 then '16-22' else '22-24' end band,
  count(*) n, avg(gmv) g, avg(net_revenue) nr, avg(rider_cost) r, avg(store_cost) s, avg(cm) cm from econ where since_launch group by all order by 2,1""").df()
-T([['Hours', 'City', 'Orders', 'GMV', 'Net revenue', 'Rider', 'Packaging', 'Store', 'Margin']] +
+T([['Hours', 'City', 'Orders', 'GMV', 'Net revenue', 'Rider', 'Pkg', 'Store', 'Margin']] +
   [[r.band, r.city, f'{r.n:,}', f'{r.g:.0f}', f'{r.nr:.1f}', f'{r.r:.0f}', '7', f'{r.s:.1f}', f'<b>{r.cm:.1f}</b>'] for r in df.itertuples()], [38,66,44,36,52,34,48,38,40])
-P('<b>Night orders are not margin-positive in any city after store cost.</b> Bengaluru is close to break-even across both fee groups.')
+P('<b>Night orders lose money in every city on average after store cost.</b> The split by experiment group shows where the fee matters (margin per night order, Rs): '
+  'Bengaluru +10.6 with the Rs 25 fee and -12.7 with free delivery; Mumbai +4.4 and -20.9; Gurugram -37.3 and -61.9; Hyderabad -38.7 and -64.3. '
+  'With the fee, only Bengaluru and Mumbai are positive. Store cost here is spread over actual volume, which includes the extra free-delivery orders, so the fee-only figures are slightly conservative.')
 # ---- M3
 H('3. The 12 questions', 1)
 blocks = re.split(r'(?m)^-- (?=Q\d+:)', pathlib.Path('sql/02_questions.sql').read_text())[1:]
@@ -100,5 +102,8 @@ H('6. AI judgment', 1)
 P('<b>Where AI helped.</b> An AI assistant (Claude) profiled the data, wrote the cleaning SQL, the experiment analysis and the dashboard, and drafted this report.')
 P('<b>How it was checked.</b> Headline answers were recomputed by a separate pandas script and matched. Row counts reconcile from raw to clean. Duplicate pairs agree to the second after the time-zone shift. Delivery fees match the assigned groups. The dashboard was run with filters applied.')
 P('<b>Where it was wrong.</b> The AI first assumed a refund row carried the same order_id as its order. That join matched none of the 10,128 refunds, which would have shown a 0% refund rate and overstated net GMV. The unmatched-row check exposed the "-R" suffix.')
+P('<b>Checked by me.</b> I ran the cleaning SQL on my own machine and the five row counts (340,249 / 336,547 / 335,647 / 316,981 / 102,224) matched. '
+  'I re-ran the experiment script and reproduced the weekly lift and the scenario table. I compared the live dashboard with the SQL answers: night-only gives 29,343 orders and Rs -21.5 margin per order, and Hyderabad night gives Rs -52.1. '
+  'The dashboard loads in an incognito window with no login. My Windows policy blocked pyarrow, so I changed analysis.py to read the parquet file through DuckDB.')
 P('<b>A trap in the headline numbers.</b> Night on-time (80%) looks better than day (67%) only because the night promise is 15 minutes and the day promise is 10.')
 SimpleDocTemplate('report.pdf', pagesize=A4, leftMargin=56, rightMargin=56, topMargin=44, bottomMargin=44, title='Zippto Night Owl report').build(story)
